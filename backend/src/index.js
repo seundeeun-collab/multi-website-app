@@ -44,6 +44,14 @@ app.get('/health', async (_req, res) => {
     walletRpc: wallet.status === 'fulfilled' ? { status: 'CONNECTED', network: config.tonNetwork } : { status: 'BLOCKED', reason: wallet.reason?.message || 'TON RPC unavailable' },
     sportyBet: sports.status === 'fulfilled' ? { status: sportsHealth.status, liveMatches: sports.value.matches.length, lastFetchAt: sportsHealth.lastFetchAt, reason: sportsHealth.reason } : { ...sportsHealth, status: 'BLOCKED', liveMatches: sportsHealth.matches, reason: sports.reason?.message || sportsHealth.reason },
     stonfi: dex.status === 'fulfilled' ? { status: 'CONNECTED' } : { status: 'BLOCKED', reason: dex.reason?.message || 'STON.fi API unavailable' },
+    games: {
+      aviator: config.aviatorProvider && config.aviatorApiUrl && config.aviatorApiKey
+        ? { status: 'CONFIGURED_UNVERIFIED', provider: config.aviatorProvider, reason: 'Provider credentials are present; authenticated launch, signature verification, and real-money wallet callbacks have not been validated.' }
+        : { status: 'BLOCKED', missing: [['AVIATOR_PROVIDER', config.aviatorProvider], ['AVIATOR_API_URL', config.aviatorApiUrl], ['AVIATOR_API_KEY', config.aviatorApiKey]].filter(([, value]) => !value).map(([name]) => name) },
+      virtualFootball: config.virtualFootballProvider && config.virtualFootballApiUrl && config.virtualFootballApiKey
+        ? { status: 'CONFIGURED_UNVERIFIED', provider: config.virtualFootballProvider, reason: 'Provider credentials are present; event feed, settlement, and real-money wallet callbacks have not been validated.' }
+        : { status: 'BLOCKED', missing: [['VIRTUAL_FOOTBALL_PROVIDER', config.virtualFootballProvider], ['VIRTUAL_FOOTBALL_API_URL', config.virtualFootballApiUrl], ['VIRTUAL_FOOTBALL_API_KEY', config.virtualFootballApiKey]].filter(([, value]) => !value).map(([name]) => name) },
+    },
     botWebSearch: config.tavilyApiKey ? { status: 'CONNECTED' } : { status: 'BLOCKED', reason: 'TAVILY_API_KEY is not configured' },
     database: db.status === 'fulfilled' ? { status: 'OK' } : { status: 'BLOCKED', reason: db.reason?.message || 'Database unavailable' },
     escrow: config.escrowContractAddress && escrow.status === 'fulfilled' && escrow.value?.state === 'active' ? { status: 'DEPLOYED', address: config.escrowContractAddress } : { status: 'NOT_DEPLOYED', address: config.escrowContractAddress || null },
@@ -83,6 +91,15 @@ app.post('/api/ai/generate', async (req, res, next) => {
 app.get('/api/config', async (_req, res, next) => {
   try { const reserve = await checkReserve(); res.set('Cache-Control', 'no-store').json({ network: config.tonNetwork, tonNetworkId: config.tonNetwork === 'mainnet' ? '-239' : '-3', manifestUrl: config.tonconnectManifestUrl, escrowAddress: config.escrowContractAddress || null, adminWalletAddress: config.adminWalletAddress || null, minimumStakeNano: '100000000', apiKeyRequired: false, bettingEnabled: reserve.enabled, disabledReason: reserve.enabled ? null : !reserve.oddsReady ? 'Odds feed not configured or stale' : 'Wagering unavailable - deployment/reserves/odds feed not configured', reserve }); }
   catch (error) { next(error); }
+});
+app.get('/api/providers', (_req, res) => {
+  const providerStatus = (name, url, key, variables) => name && url && key
+    ? { status: 'CONFIGURED_UNVERIFIED', provider: name, message: 'Credentials are present. Production connectivity, licensing, signatures, and settlement are not verified.' }
+    : { status: 'BLOCKED', missing: variables.filter(([, value]) => !value).map(([envName]) => envName) };
+  res.set('Cache-Control', 'no-store').json({
+    aviator: providerStatus(config.aviatorProvider, config.aviatorApiUrl, config.aviatorApiKey, [['AVIATOR_PROVIDER', config.aviatorProvider], ['AVIATOR_API_URL', config.aviatorApiUrl], ['AVIATOR_API_KEY', config.aviatorApiKey]]),
+    virtualFootball: providerStatus(config.virtualFootballProvider, config.virtualFootballApiUrl, config.virtualFootballApiKey, [['VIRTUAL_FOOTBALL_PROVIDER', config.virtualFootballProvider], ['VIRTUAL_FOOTBALL_API_URL', config.virtualFootballApiUrl], ['VIRTUAL_FOOTBALL_API_KEY', config.virtualFootballApiKey]]),
+  });
 });
 app.get('/tonconnect-manifest.json', (_req, res) => {
   if (!config.publicUrl.startsWith('https://') && config.nodeEnv === 'production') return res.status(503).json({ error: 'PUBLIC_URL must use HTTPS in production.' });

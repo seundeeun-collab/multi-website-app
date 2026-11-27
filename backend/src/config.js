@@ -23,4 +23,10 @@ export const config = {
   sportybetBaseUrl: (process.env.SPORTYBET_BASE_URL || '').replace(/\/$/, ''),
   stonfiRouter: process.env.STONFI_ROUTER || '',
   tavilyApiKey: process.env.TAVILY_API_KEY || '',
+  aviatorProvider: process.env.AVIATOR_PROVIDER || '',
+  aviatorApiUrl: process.env.AVIATOR_API_URL || '',
+  aviatorApiKey: process.env.AVIATOR_API_KEY || '',
+  virtualFootballProvider: process.env.VIRTUAL_FOOTBALL_PROVIDER || '',
+  virtualFootballApiUrl: process.env.VIRTUAL_FOOTBALL_API_URL || '',
+  virtualFootballApiKey: process.env.VIRTUAL_FOOTBALL_API_KEY || '',
 };

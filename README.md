@@ -54,6 +54,12 @@ npm run check:reserve
 
 This command reports the current gate state and exits nonzero while wagering is unavailable. Setting an environment variable alone is not enough to enable safe wagering; the escrow code, expected getters, wallet transaction layouts, reserve policies, and settlement verification must match and be audited.
 
+## Virtual football and Aviator
+
+`/virtual-football` and `/aviator` are provider-readiness pages. They do not produce simulated fixtures, rounds, odds, multipliers, or balances. The provider integration remains blocked until the operator supplies licensed production credentials and completes the provider's documented launch, signed callback, wallet, and settlement certification. See [production readiness requirements](docs/PRODUCTION_READINESS.md) and `AVIATOR_*` / `VIRTUAL_FOOTBALL_*` in `.env.example`. Credentials alone are reported as `CONFIGURED_UNVERIFIED`; they do not enable wagering.
+
+Username-only login, multi-chain cashable welcome vouchers, auto-bet/cashout, bet builder markets, and per-wager promotional bonuses are not represented as complete. Username authentication must prove wallet ownership; promotional amounts require funded, supported reserves and clear terms. See the readiness document for the specific financial and provider constraints. No real-money feature should be enabled until the required integrations and controls have been reviewed and verified.
+
 ## Responsible gambling and legal use
 
 The interface includes age confirmation, KYC status gates, self-exclusion fields, and stake limits. These do not replace a licensed KYC/AML provider or jurisdiction controls. Do not enable betting until those integrations and operator procedures are in place.
