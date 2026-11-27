@@ -7,6 +7,7 @@ import { findClaimTransaction, findEscrowTransaction, parseTonAddress } from '..
 import { syncSettlements } from '../services/settlementService.js';
 import { getLiveOdds } from '../services/oddsService.js';
 import { validateBettingEnabled } from '../middleware/auth.js';
+import { calculatePotentialReturn } from '../services/betMath.js';
 
 const router = Router();
 const selections = z.enum(['home', 'draw', 'away']);
@@ -32,7 +33,7 @@ router.post('/place', validateBettingEnabled(checkReserve), async (req, res, nex
     if (user.depositLimit && stakeNano > BigInt(user.depositLimit)) return res.status(403).json({ error: 'BET_EXCEEDS_RESPONSIBLE_GAMBLING_LIMIT' });
     const marketId = input.gameId;
     const verified = await findEscrowTransaction({ walletAddress, marketId, queryId: input.queryId, selection: ['home', 'draw', 'away'].indexOf(input.selection), oddsBps, stakeNano: stakeNano.toString() });
-    const potentialNano = stakeNano * BigInt(oddsBps) / 10000n;
+    const potentialNano = calculatePotentialReturn(stakeNano, oddsBps);
     const bet = await prisma.$transaction(async tx => {
       await tx.user.upsert({ where: { walletAddress }, create: { walletAddress }, update: {} });
       return tx.bet.create({ data: { walletAddress, gameId: game.id, selection: input.selection, decimalOdds: String(price), stakeNano: stakeNano.toString(), potentialNano: potentialNano.toString(), chainBetId: input.queryId, txHash: verified.txHash, status: 'pending' } });

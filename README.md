@@ -19,14 +19,14 @@ The admin settings page at `/settings` displays odds source status. Admin-only s
 Requirements: Node.js 20.19+ and npm.
 
 ```sh
-cp backend/.env.example backend/.env
+cp .env.example backend/.env
 npm install
 npm run db:generate
 npm run db:push
-npm run dev
+npm run build && npm run start
 ```
 
-The frontend runs at `http://localhost:5173`; the API runs at `http://localhost:3001`. Before running the backend, set a long random `ADMIN_API_TOKEN`, and provide a public HTTPS `PUBLIC_URL` before publishing the TON Connect manifest. SQLite is intended for local development. Never commit `backend/.env`.
+Open the one site at `http://localhost:3000`. Express serves the built Vite/React app and the `/api` endpoints on that same origin. For hot reload, `npm run dev` runs Vite on port 3000 and proxies API requests to Express on port 3001. Configure `SPORTYBET_BASE_URL` to the compatible adapter API base URL (without `/api`); `TAVILY_API_KEY` enables the Bot web search tool. Wallet Connect itself needs no server-side key; `TON_RPC_URL` defaults to the public Toncenter endpoint. Never put a seed phrase or private key in environment variables or this website.
 
 ## Docker deployment
 
@@ -36,7 +36,13 @@ Set `POSTGRES_PASSWORD`, `FRONTEND_ORIGIN`, `PUBLIC_URL`, and `ADMIN_API_TOKEN` 
 docker compose up --build -d
 ```
 
-The frontend is exposed on port 8080 by default and proxies API calls to the backend. PostgreSQL is used by Compose. Set the contract and TON mainnet settings only after the contract has been deployed and reviewed. The health endpoint is `/health`.
+The single frontend origin is exposed on port 3000 by default and proxies API calls to the backend. PostgreSQL is used by Compose. Set the contract and TON mainnet settings only after the contract has been deployed and reviewed. The health endpoint is `/health`.
+
+## Local checks and AI training
+
+Run `npm test` for offline local checks. `/health` reports live TON RPC, SportyBet adapter, STON.fi, database, and escrow deployment status. With no `SPORTYBET_BASE_URL`, the sports adapter correctly reports `BLOCKED`; set it to the compatible API base (for example `https://sports-adapter.example`, without `/api`). `TAVILY_API_KEY` is needed only for Bot web search. `STONFI_ROUTER` is optional because the SDK discovers router metadata. `TON_RPC_URL` can use Toncenter's public endpoint, though rate limits may apply. Set `ESCROW_CONTRACT_ADDRESS` after deploying the TON contract to report its chain state.
+
+AI training setup is in `ai/colab_train.ipynb`. In Colab, select a T4 GPU, clone nanoGPT, install `ai/requirements.txt`, upload the `ai/` scripts, and provide licensed UTF-8 code files under each `ai/data/languages/<language>/` directory. Run `python ai/prepare_multilang.py` then `python ai/train_multilang.py`; the wrapper uses nanoGPT's GPU-capable `train.py` and `model.py`, batch 16, context 1024, and 2,000 steps. On successful training, it writes nanoGPT's `ckpt.pt` plus `model.safetensors`; `/ai` reads the actual state file and generation loads the trained weights. Without a dataset and trained checkpoint, code generation returns a clear unavailable message rather than synthetic output.
 
 ## Wagering gate and status
 

@@ -1,6 +1,7 @@
-import { Address, fromNano } from '@ton/core';
+import { Address } from '@ton/core';
 import { TonClient } from '@ton/ton';
 import { config } from '../config.js';
+import { formatTonBalance } from './walletBalance.js';
 
 export const tonClient = new TonClient({ endpoint: config.toncenterUrl, apiKey: config.toncenterApiKey || undefined });
 
@@ -12,7 +13,7 @@ export function parseTonAddress(value) {
 export async function getAddressBalance(address) {
   const normalized = parseTonAddress(address);
   const nano = await tonClient.getBalance(Address.parse(normalized));
-  return { address: normalized, nano: nano.toString(), ton: fromNano(nano), network: config.tonNetwork };
+  return { address: normalized, nano: nano.toString(), ton: formatTonBalance(nano), network: config.tonNetwork };
 }
 
 export async function getContractBalance() {

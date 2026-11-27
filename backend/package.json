@@ -15,6 +15,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.0",
     "@ton/core": "^0.63.1",
+    "@ton/crypto": "^3.3.0",
     "@ton/ton": "^16.2.0",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
@@ -24,6 +25,8 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "node-cron": "^4.2.1",
+    "playwright": "^1.65.1",
+    "solc": "^0.8.39",
     "zod": "^4.1.12"
   },
   "devDependencies": {

@@ -25,8 +25,11 @@ services:
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Set FRONTEND_ORIGIN}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
       TON_NETWORK: ${TON_NETWORK:-mainnet}
-      TONCENTER_URL: ${TONCENTER_URL:-https://toncenter.com/api/v2}
+      TON_RPC_URL: ${TON_RPC_URL:-https://toncenter.com/api/v2}
       TONCENTER_API_KEY: ${TONCENTER_API_KEY:-}
+      SPORTYBET_BASE_URL: ${SPORTYBET_BASE_URL:-}
+      STONFI_ROUTER: ${STONFI_ROUTER:-}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
       ESCROW_CONTRACT_ADDRESS: ${ESCROW_CONTRACT_ADDRESS:-}
       ADMIN_WALLET_ADDRESS: ${ADMIN_WALLET_ADDRESS:-}
       ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:?Set ADMIN_API_TOKEN}
@@ -42,7 +45,7 @@ services:
       dockerfile: frontend/Dockerfile
     restart: unless-stopped
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      - "${HTTP_PORT:-3000}:80"
     depends_on:
       - backend
 volumes:

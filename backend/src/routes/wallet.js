@@ -1,9 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { getAddressBalance, parseTonAddress } from '../services/tonWalletService.js';
+import { getAddressBalance, getContractBalance, parseTonAddress } from '../services/tonWalletService.js';
 import { prisma } from '../db.js';
 
 const router = Router();
+router.get('/escrow', async (_req, res, next) => {
+  try { res.json(await getContractBalance()); }
+  catch (error) { next(error); }
+});
 router.get('/balance/:address', async (req, res, next) => {
   try { res.json(await getAddressBalance(req.params.address)); }
   catch (error) { next(error); }
