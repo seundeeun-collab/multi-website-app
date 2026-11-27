@@ -25,7 +25,7 @@ services:
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Set FRONTEND_ORIGIN}
       PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL}
       TON_NETWORK: ${TON_NETWORK:-mainnet}
-      TON_RPC_URL: ${TON_RPC_URL:-https://toncenter.com/api/v2}
+      TON_RPC_URL: ${TON_RPC_URL:-https://toncenter.com/api/v2/jsonRPC}
       TONCENTER_API_KEY: ${TONCENTER_API_KEY:-}
       SPORTYBET_BASE_URL: ${SPORTYBET_BASE_URL:-}
       STONFI_ROUTER: ${STONFI_ROUTER:-}

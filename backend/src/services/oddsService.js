@@ -171,7 +171,8 @@ export async function getLiveOdds({ force = false } = {}) {
       game.lastUpdate = new Date();
       game.stale = false;
       cache.set(game.id, game);
-      await prisma.game.upsert({ where: { id: game.id }, create: { ...game, sourceId: game.id, source: game.bookmakers.join(','), oddsJson: JSON.stringify({ odds: game.odds, bookmakers: game.bookmakers }) }, update: { sport: game.sport, league: game.league, homeTeam: game.homeTeam, awayTeam: game.awayTeam, commenceTime: game.commenceTime, status: game.status, oddsJson: JSON.stringify({ odds: game.odds, bookmakers: game.bookmakers }), lastUpdate: game.lastUpdate } });
+      const persisted = { sourceId: game.id, source: game.bookmakers.join(','), sport: game.sport, league: game.league, homeTeam: game.homeTeam, awayTeam: game.awayTeam, commenceTime: game.commenceTime, status: game.status, oddsJson: JSON.stringify({ odds: game.odds, bookmakers: game.bookmakers }), lastUpdate: game.lastUpdate };
+      await prisma.game.upsert({ where: { id: game.id }, create: { id: game.id, ...persisted }, update: persisted });
     }
     if (!merged.size) {
       for (const cached of cache.values()) cached.stale = true;

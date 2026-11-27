@@ -10,7 +10,7 @@ export const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   frontendOrigin: process.env.FRONTEND_ORIGIN || 'http://localhost:3000,http://localhost:5173',
   tonNetwork: process.env.TON_NETWORK || 'mainnet',
-  toncenterUrl: (process.env.TON_RPC_URL || process.env.TONCENTER_URL || 'https://toncenter.com/api/v2').replace(/\/$/, ''),
+  toncenterUrl: (process.env.TON_RPC_URL || process.env.TONCENTER_URL || 'https://toncenter.com/api/v2/jsonRPC').replace(/\/$/, ''),
   toncenterApiKey: process.env.TONCENTER_API_KEY || '',
   publicUrl: process.env.PUBLIC_URL || '',
   tonconnectManifestUrl: `${(process.env.PUBLIC_URL || 'http://localhost:3000').replace(/\/$/, '')}/tonconnect-manifest.json`,
