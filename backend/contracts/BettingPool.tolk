@@ -66,7 +66,12 @@ struct (0x434c414d) ClaimBet {
     queryId: uint64
 }
 
-type AllowedMessage = OpenMarket | ResolveMarket | PlaceBet | ClaimBet
+// Owner takes out house profit. Never touches money reserved for open bets or the minimum reserve.
+struct (0x5744524c) WithdrawProfit {
+    amount: coins
+}
+
+type AllowedMessage = OpenMarket | ResolveMarket | PlaceBet | ClaimBet | WithdrawProfit
 
 contract BettingPool {
     storage: Storage
@@ -169,6 +174,17 @@ fun onInternalMessage(in: InMessage) {
                 });
                 transfer.send(SEND_MODE_REGULAR);
             }
+        }
+        WithdrawProfit => {
+            assert (in.senderAddress == st.ownerAddress) throw 401;
+            assert (msg.amount > 0) throw 400;
+            assert (contract.getOriginalBalance() >= st.reserved + MINIMUM_RESERVE + msg.amount + in.valueCoins) throw 402;
+            val transfer = createMessage({
+                bounce: BounceMode.NoBounce,
+                value: msg.amount,
+                dest: st.ownerAddress,
+            });
+            transfer.send(SEND_MODE_REGULAR);
         }
         else => {
             assert (in.body.isEmpty()) throw 65535;

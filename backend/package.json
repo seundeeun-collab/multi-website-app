@@ -10,7 +10,9 @@
     "db:push": "prisma db push",
     "fetch:odds": "node src/cli/fetch-odds.js",
     "check:reserve": "node src/cli/check-reserve.js",
-    "compile:contract": "tolk-js --output-fift contracts/BettingPool.fif contracts/BettingPool.tolk"
+    "compile:contract": "tolk-js --output-fift contracts/BettingPool.fif contracts/BettingPool.tolk",
+    "test": "node --test test/*.test.js",
+    "db:push:postgres": "prisma db push --schema prisma/schema.postgres.prisma"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -25,12 +27,11 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "node-cron": "^4.2.1",
-    "playwright": "^1.65.1",
-    "solc": "^0.8.39",
     "zod": "^4.1.12"
   },
   "devDependencies": {
     "@ton/tolk-js": "^1.5.0",
-    "prisma": "^6.19.0"
+    "prisma": "^6.19.0",
+    "@ton/sandbox": "^0.45.0"
   }
 }

@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { getContractBalance, tonClient } from './tonWalletService.js';
 import { getOddsStatus } from './oddsService.js';
+import { licenceConfigured } from './complianceService.js';
 
 export async function checkReserve() {
   const balance = await getContractBalance();
@@ -18,14 +19,16 @@ export async function checkReserve() {
   const balanceNano = BigInt(balance.nano || '0');
   const funded = Boolean(balance.configured && chainReadOk && config.tonNetwork === 'mainnet' && balanceNano >= liabilities + config.minReserveNano);
   const allStatus = getOddsStatus();
-  const sourceStatuses = ['draftkings', 'fanduel', 'actionnetwork'].map(name => allStatus[name]);
+  const sourceStatuses = ['licensed', 'draftkings', 'fanduel', 'actionnetwork'].map(name => allStatus[name]).filter(Boolean);
   const oddsReady = sourceStatuses.some(s => s.ok && s.updatedAt && Date.now() - new Date(s.updatedAt).getTime() < 120000);
-  const enabled = funded && oddsReady;
+  const licensed = licenceConfigured();
+  const enabled = licensed && funded && oddsReady;
   await prisma.reserve.upsert({ where: { id: 'ton-mainnet' }, create: { id: 'ton-mainnet', contractAddress: balance.address, balanceNano: balanceNano.toString(), liabilitiesNano: liabilities.toString(), minimumNano: config.minReserveNano.toString(), funded, checkedAt: new Date() }, update: { contractAddress: balance.address, balanceNano: balanceNano.toString(), liabilitiesNano: liabilities.toString(), minimumNano: config.minReserveNano.toString(), funded, checkedAt: new Date() } });
-  return { enabled, funded, chainReadOk, network: config.tonNetwork, contractAddress: balance.address, balanceNano: balanceNano.toString(), liabilitiesNano: liabilities.toString(), minimumNano: config.minReserveNano.toString(), oddsReady };
+  return { enabled, funded, chainReadOk, network: config.tonNetwork, contractAddress: balance.address, balanceNano: balanceNano.toString(), liabilitiesNano: liabilities.toString(), minimumNano: config.minReserveNano.toString(), oddsReady, licensed };
 }
 
 export function wageringGateMessage(status) {
+  if (!status.licensed) return 'WAGERING_DISABLED_UNTIL_LICENCE_CONFIGURED';
   if (!config.escrowContractAddress) return 'WAGERING_DISABLED_UNTIL_DEPLOYMENT_AND_RESERVES';
   if (!status.funded) return 'WAGERING_DISABLED_UNTIL_DEPLOYMENT_AND_RESERVES';
   if (!status.oddsReady) return 'ODDS_FEED_UNAVAILABLE';

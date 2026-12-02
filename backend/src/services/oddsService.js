@@ -5,7 +5,7 @@ import { prisma } from '../db.js';
 
 const LEAGUES = { nfl: { id: 88808, espn: 'football/nfl' }, nba: { id: 42648, espn: 'basketball/nba' }, mlb: { id: 84240, espn: 'baseball/mlb' }, nhl: { id: 42133, espn: 'hockey/nhl' } };
 const cache = new Map();
-const sourceStatus = new Map(['draftkings', 'fanduel', 'actionnetwork', 'espn'].map(s => [s, { ok: false, updatedAt: null, error: 'not fetched', games: 0 }]));
+const sourceStatus = new Map(['licensed', 'draftkings', 'fanduel', 'actionnetwork', 'espn'].map(s => [s, { ok: false, updatedAt: null, error: 'not fetched', games: 0 }]));
 let refreshing = null;
 const stamp = () => new Date().toISOString();
 const americanToDecimal = raw => {
@@ -137,7 +137,27 @@ async function fetchEspn(sport) {
   const league = LEAGUES[sport]; if (!league) return [];
   return mapEspn(await getJson(`https://site.api.espn.com/apis/site/v2/sports/${league.espn}/scoreboard`, 'ESPN'), sport);
 }
-const sourceFetchers = { draftkings: fetchDraftKings, fanduel: fetchFanDuel, actionnetwork: fetchActionNetwork, espn: fetchEspn };
+// Licensed feed: any provider (or your own adapter) that returns
+// { games: [{ id, sport, league, homeTeam, awayTeam, commenceTime, status, odds: { home, draw, away } }] } in decimal odds.
+export function mapLicensedFeed(data, sport) {
+  return (data?.games || []).flatMap(raw => {
+    if (sport && raw.sport && String(raw.sport).toLowerCase() !== sport) return [];
+    const g = baseGame({ source: 'licensed', sourceId: raw.id, sport: String(raw.sport || sport || 'soccer').toLowerCase(), league: raw.league, awayTeam: raw.awayTeam, homeTeam: raw.homeTeam, commenceTime: raw.commenceTime });
+    if (!g) return [];
+    for (const k of ['home', 'draw', 'away', 'over', 'under']) { const v = Number(raw.odds?.[k]); g.odds[k] = Number.isFinite(v) && v > 1 && v <= 1000 ? v : null; }
+    if (['live', 'ended', 'upcoming'].includes(raw.status)) g.status = raw.status;
+    return Object.values(g.odds).some(Boolean) ? [g] : [];
+  });
+}
+let licensedCache = { at: 0, data: null };
+async function fetchLicensed(sport) {
+  if (!config.oddsFeedUrl) return [];
+  if (Date.now() - licensedCache.at > 5000) {
+    licensedCache = { at: Date.now(), data: await getJson(config.oddsFeedUrl, config.oddsFeedName, config.oddsFeedApiKey ? { authorization: `Bearer ${config.oddsFeedApiKey}` } : {}) };
+  }
+  return mapLicensedFeed(licensedCache.data, sport);
+}
+const sourceFetchers = { licensed: fetchLicensed, draftkings: fetchDraftKings, fanduel: fetchFanDuel, actionnetwork: fetchActionNetwork, espn: fetchEspn };
 
 export async function getLiveOdds({ force = false } = {}) {
   if (!force && refreshing) return refreshing;
@@ -145,11 +165,11 @@ export async function getLiveOdds({ force = false } = {}) {
   refreshing = (async () => {
     const successful = [];
     const enabledSetting = await prisma.appSettings.findUnique({ where: { key: 'odds_sources' } }).catch(() => null);
-    const enabled = enabledSetting ? new Set(JSON.parse(enabledSetting.value)) : new Set(Object.keys(sourceFetchers));
+    const enabled = enabledSetting ? new Set(JSON.parse(enabledSetting.value)) : new Set(config.oddsFeedUrl ? ['licensed', 'espn'] : Object.keys(sourceFetchers));
     for (const [name, fetcher] of Object.entries(sourceFetchers)) {
       if (!enabled.has(name)) continue;
       const rows = [];
-      const sports = config.oddsSports.filter(s => !['soccer'].includes(s) || name === 'actionnetwork');
+      const sports = name === 'licensed' ? config.oddsSports : config.oddsSports.filter(s => !['soccer'].includes(s) || name === 'actionnetwork');
       for (const sport of sports) {
         try { rows.push(...await fetcher(sport)); }
         catch (e) { sourceStatus.set(name, { ...sourceStatus.get(name), ok: false, error: String(e.message || e).slice(0, 180), attemptedAt: stamp() }); }

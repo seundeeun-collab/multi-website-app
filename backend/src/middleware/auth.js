@@ -12,7 +12,7 @@ export function validateBettingEnabled(checkReserve) {
   return async (req, res, next) => {
     try {
       const status = await checkReserve();
-      if (!status.enabled) return res.status(503).json({ error: !status.oddsReady ? 'ODDS_FEED_NOT_CONFIGURED_OR_STALE' : 'WAGERING_DISABLED_UNTIL_DEPLOYMENT_AND_RESERVES', status });
+      if (!status.enabled) return res.status(503).json({ error: !status.licensed ? 'WAGERING_DISABLED_UNTIL_LICENCE_CONFIGURED' : !status.oddsReady ? 'ODDS_FEED_NOT_CONFIGURED_OR_STALE' : 'WAGERING_DISABLED_UNTIL_DEPLOYMENT_AND_RESERVES', status });
       req.reserveStatus = status;
       next();
     } catch (error) { next(error); }

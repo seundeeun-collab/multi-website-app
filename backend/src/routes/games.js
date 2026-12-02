@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { config } from '../config.js';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { getLiveOdds, getOddsStatus } from '../services/oddsService.js';
@@ -20,5 +21,5 @@ router.get('/cached', async (_req, res, next) => {
     res.json({ games: items.map(g => ({ ...g, odds: JSON.parse(g.oddsJson).odds, bookmakers: JSON.parse(g.oddsJson).bookmakers })) });
   } catch (error) { next(error); }
 });
-router.get('/status', (_req, res) => res.json({ sources: getOddsStatus(), label: 'Live odds - No API key - Direct from public sports feeds', disclaimer: 'Direct sportsbook endpoints are undocumented and may change, rate-limit, or restrict access. ESPN provides score/status data, not book odds.' }));
+router.get('/status', (_req, res) => res.json({ sources: getOddsStatus(), label: config.oddsFeedUrl ? 'Licensed odds feed' : 'Public sportsbook feeds (fallback)', disclaimer: 'Set ODDS_FEED_URL to your licensed odds provider for production. Public sportsbook endpoints are undocumented and may block or rate-limit. ESPN provides scores, not odds.' }));
 export default router;

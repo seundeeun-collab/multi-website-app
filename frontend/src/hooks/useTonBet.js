@@ -33,6 +33,8 @@ export function useTonBet() {
     const stakeNano = toNano(stakeTon);
     const oddsBps = Math.round(price * 10000);
     const queryId = randomQueryId();
+    // Server checks limits, location and confirmations before anything is signed or sent.
+    await api('/bets/precheck', json({ gameId: game.id, selection, stakeNano: stakeNano.toString() }));
     const marketId = await hashGameId(game.id);
     const body = beginCell().storeUint(PLACE_BET, 32).storeUint(BigInt(queryId), 64).storeUint(marketId, 256).storeUint(selectionIndex, 8).storeUint(oddsBps, 32).storeAddress(Address.parse(tonConnectUI.wallet.account.address)).storeCoins(stakeNano).endCell().toBoc().toString('base64');
     await tonConnectUI.sendTransaction({ validUntil: Math.floor(Date.now() / 1000) + 300, network: config.tonNetworkId, messages: [{ address: config.escrowAddress, amount: (stakeNano + toNano('0.1')).toString(), payload: body }] });

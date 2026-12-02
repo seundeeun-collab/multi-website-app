@@ -10,6 +10,7 @@ import { syncSettlements } from '../services/settlementService.js';
 import { createHash } from 'node:crypto';
 
 const router = Router();
+router.use(requireAdmin);
 const hashGameId = id => createHash('sha256').update(String(id)).digest('hex');
 router.post('/market/open', async (req, res, next) => {
   try {
@@ -42,7 +43,6 @@ router.post('/results', async (req, res, next) => {
     res.json({ resolved: true, txHash: chainTx.txHash, result: input.result });
   } catch (error) { next(error); }
 });
-router.use(requireAdmin);
 router.get('/status', async (_req, res, next) => {
   try { res.json({ reserve: await checkReserve(), oddsSources: getOddsStatus(), escrowAddress: config.escrowContractAddress || null, adminWalletAddress: config.adminWalletAddress || null }); }
   catch (error) { next(error); }
@@ -62,7 +62,7 @@ router.post('/kyc/verify', async (req, res, next) => {
 });
 router.post('/settings/odds-sources', async (req, res, next) => {
   try {
-    const input = z.object({ sources: z.array(z.enum(['draftkings', 'fanduel', 'actionnetwork', 'espn'])).min(1).max(4) }).parse(req.body);
+    const input = z.object({ sources: z.array(z.enum(['licensed', 'draftkings', 'fanduel', 'actionnetwork', 'espn'])).min(1).max(5) }).parse(req.body);
     await prisma.appSettings.upsert({ where: { key: 'odds_sources' }, create: { key: 'odds_sources', value: JSON.stringify([...new Set(input.sources)]) }, update: { value: JSON.stringify([...new Set(input.sources)]) } });
     await prisma.auditLog.create({ data: { actor: req.adminActor, action: 'settings.odds-sources', metadata: JSON.stringify(input) } });
     res.json({ saved: true, sources: [...new Set(input.sources)] });

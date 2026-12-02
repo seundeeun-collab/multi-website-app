@@ -1,4 +1,4 @@
 export default function ReserveBanner({ config }) {
-  if (config?.bettingEnabled) return null;
-  return <div className="reserve-banner"><span className="status-dot" />Wagering unavailable - deployment/reserves/odds feed not configured {config?.disabledReason ? <small>{config.disabledReason}</small> : null}</div>;
+  if (!config || config.bettingEnabled) return null;
+  return <div className="reserve-banner"><span className="status-dot" />Betting is paused{config.disabledReason ? <small>{config.disabledReason}</small> : null}</div>;
 }

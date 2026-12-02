@@ -13,7 +13,15 @@ model User {
   kycStatus      String        @default("unverified")
   ageVerified    Boolean       @default(false)
   selfExcludedAt DateTime?
+  selfExcludedUntil DateTime?
   depositLimit   String?
+  pendingDepositLimit String?
+  pendingLimitAt DateTime?
+  ageAttestedAt  DateTime?
+  termsAcceptedAt DateTime?
+  termsVersion   String?
+  lastLoginAt    DateTime?
+  lastCountry    String?
   bets           Bet[]
   transactions   Transaction[]
   createdAt      DateTime      @default(now())
@@ -97,4 +105,5 @@ model AuditLog {
   subject     String?
   metadata    String?
   createdAt   DateTime @default(now())
+  @@index([subject, createdAt])
 }

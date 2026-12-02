@@ -4,7 +4,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { config } from './config.js';
+import { config, productionConfigProblems } from './config.js';
 import { prisma } from './db.js';
 import { startOddsScheduler } from './services/oddsService.js';
 import { syncSettlements } from './services/settlementService.js';
@@ -17,18 +17,25 @@ import admin from './routes/admin.js';
 import settings from './routes/settings.js';
 import health from './routes/health.js';
 import sportybet from './routes/sportybet.js';
-import ide from './routes/ide.js';
-import bot from './routes/bot.js';
+import auth from './routes/auth.js';
+import account from './routes/account.js';
+import { licenceConfigured } from './services/complianceService.js';
 import { getSportyBetHealth, getMatches } from './services/sportybetService.js';
 import { tonClient } from './services/tonWalletService.js';
 import { Address } from '@ton/core';
+
+const problems = productionConfigProblems();
+if (problems.length) {
+  console.error('Refusing to start in production:\n - ' + problems.join('\n - '));
+  process.exit(1);
+}
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:', 'https:'], connectSrc: ["'self'", 'https:', 'wss:'], frameSrc: ['https:'], objectSrc: ["'none'"], baseUri: ["'self'"] } } }));
 app.use(cors({ origin: config.frontendOrigin.split(',').map(s => s.trim()), credentials: false, methods: ['GET', 'POST', 'OPTIONS'], allowedHeaders: ['Content-Type', 'Authorization'] }));
-app.use(express.json({ limit: '256kb', strict: true }));
+app.use(express.json({ limit: '64kb', strict: true }));
 app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false }));
 app.get('/health', async (_req, res) => {
   const [db, wallet, sports, dex, escrow] = await Promise.allSettled([
@@ -52,7 +59,7 @@ app.get('/health', async (_req, res) => {
         ? { status: 'CONFIGURED_UNVERIFIED', provider: config.virtualFootballProvider, reason: 'Provider credentials are present; event feed, settlement, and real-money wallet callbacks have not been validated.' }
         : { status: 'BLOCKED', missing: [['VIRTUAL_FOOTBALL_PROVIDER', config.virtualFootballProvider], ['VIRTUAL_FOOTBALL_API_URL', config.virtualFootballApiUrl], ['VIRTUAL_FOOTBALL_API_KEY', config.virtualFootballApiKey]].filter(([, value]) => !value).map(([name]) => name) },
     },
-    botWebSearch: config.tavilyApiKey ? { status: 'CONNECTED' } : { status: 'BLOCKED', reason: 'TAVILY_API_KEY is not configured' },
+    licence: licenceConfigured() ? { status: 'CONFIGURED', authority: config.licence.authority, number: config.licence.number } : { status: 'MISSING' },
     database: db.status === 'fulfilled' ? { status: 'OK' } : { status: 'BLOCKED', reason: db.reason?.message || 'Database unavailable' },
     escrow: config.escrowContractAddress && escrow.status === 'fulfilled' && escrow.value?.state === 'active' ? { status: 'DEPLOYED', address: config.escrowContractAddress } : { status: 'NOT_DEPLOYED', address: config.escrowContractAddress || null },
     time: new Date().toISOString(),
@@ -66,30 +73,10 @@ app.use('/api/bets', bets);
 app.use('/api/admin', admin);
 app.use('/api/settings', settings);
 app.use('/api/sportybet', sportybet);
-app.use('/api/ide', ide);
-app.use('/api/bot', bot);
-app.get('/api/ai/training', async (_req, res) => {
-  const statePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ai/state/training.json');
-  try { res.json(JSON.parse(await (await import('node:fs/promises')).readFile(statePath, 'utf8'))); }
-  catch (error) { if (error.code === 'ENOENT') return res.json({ status: 'not_started', gpu: null, step: null, epoch: null, losses: [] }); res.status(500).json({ error: 'TRAINING_STATE_UNAVAILABLE' }); }
-});
-app.post('/api/ai/generate', async (req, res, next) => {
-  try {
-    const { z } = await import('zod');
-    const { prompt, language } = z.object({ prompt: z.string().min(1).max(4000), language: z.enum(['Python','JavaScript','TypeScript','HTML','CSS','Java','C++','Go','Rust','PHP','SQL']) }).strict().parse(req.body);
-    const { spawn } = await import('node:child_process');
-    const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../ai/generate.py');
-    const child = spawn(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [script], { stdio: ['pipe','pipe','pipe'], windowsHide: true });
-    let output = '', errors = '';
-    child.stdout.on('data', chunk => { output += chunk; if (output.length > 20_000) child.kill(); });
-    child.stderr.on('data', chunk => { errors += chunk; if (errors.length > 4000) errors = errors.slice(-4000); });
-    child.stdin.end(JSON.stringify({ language: language.toLowerCase().replace('++', 'pp'), prompt }));
-    child.on('error', error => next(Object.assign(new Error(`AI runtime unavailable: ${error.message}`), { status: 503 })));
-    child.on('close', code => code === 0 ? res.json({ code: output.trim() }) : res.status(503).json({ error: errors.trim() || 'Trained NanoGPT checkpoint is unavailable.' }));
-  } catch (error) { next(error); }
-});
+app.use('/api/auth', auth);
+app.use('/api/account', account);
 app.get('/api/config', async (_req, res, next) => {
-  try { const reserve = await checkReserve(); res.set('Cache-Control', 'no-store').json({ network: config.tonNetwork, tonNetworkId: config.tonNetwork === 'mainnet' ? '-239' : '-3', manifestUrl: config.tonconnectManifestUrl, escrowAddress: config.escrowContractAddress || null, adminWalletAddress: config.adminWalletAddress || null, minimumStakeNano: '100000000', apiKeyRequired: false, bettingEnabled: reserve.enabled, disabledReason: reserve.enabled ? null : !reserve.oddsReady ? 'Odds feed not configured or stale' : 'Wagering unavailable - deployment/reserves/odds feed not configured', reserve }); }
+  try { const reserve = await checkReserve(); res.set('Cache-Control', 'no-store').json({ network: config.tonNetwork, tonNetworkId: config.tonNetwork === 'mainnet' ? '-239' : '-3', manifestUrl: config.tonconnectManifestUrl, escrowAddress: config.escrowContractAddress || null, adminWalletAddress: config.adminWalletAddress || null, minimumStakeNano: '100000000', apiKeyRequired: false, bettingEnabled: reserve.enabled, disabledReason: reserve.enabled ? null : !reserve.licensed ? 'Operator licence details are not configured' : !reserve.oddsReady ? 'Odds feed not configured or stale' : 'Escrow contract not deployed or reserves too low', reserve, licence: config.licence, allowedCountries: config.allowedCountries, termsVersion: config.termsVersion, kycThresholdNano: config.kycThresholdNano.toString(), minimumAge: config.minimumAge }); }
   catch (error) { next(error); }
 });
 app.get('/api/providers', (_req, res) => {
@@ -118,7 +105,7 @@ app.use((error, _req, res, _next) => {
 });
 
 const server = app.listen(config.port, '0.0.0.0', () => {
-  console.log(`TON betting API listening on :${config.port}; network=${config.tonNetwork}; odds API key required=false`);
+  console.log(`Fairplay TON API listening on :${config.port}; network=${config.tonNetwork}; licence=${licenceConfigured() ? config.licence.number : 'MISSING'}`);
   startOddsScheduler();
   setInterval(() => syncSettlements().catch(e => console.error('Settlement sync failed:', e.message)), 30_000).unref();
 });

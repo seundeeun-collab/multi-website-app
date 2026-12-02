@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "workspaces": ["backend", "frontend"],
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
     "build": "npm run build --workspace frontend",
     "start": "node backend/src/start-web.js",
@@ -12,11 +15,12 @@
     "check:reserve": "npm run check:reserve --workspace backend",
     "db:generate": "npm run db:generate --workspace backend",
     "db:push": "npm run db:push --workspace backend",
-    "test": "node --test"
+    "test": "node --test test/*.test.js backend/test/*.test.js"
   },
-  "overrides": {
-    "solc": { "tmp": "^0.2.7" }
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   },
-  "devDependencies": { "concurrently": "^9.2.1" },
-  "engines": { "node": ">=20.19" }
+  "engines": {
+    "node": ">=20.19"
+  }
 }

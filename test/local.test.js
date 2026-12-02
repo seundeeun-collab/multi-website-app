@@ -4,9 +4,6 @@ import { calculatePotentialReturn } from '../backend/src/services/betMath.js';
 import { formatTonBalance } from '../backend/src/services/walletBalance.js';
 import { normalizeMatch } from '../backend/src/services/sportybetService.js';
 import { minimumReceiveUnits, validateSwapQuote } from '../frontend/src/lib/swapQuote.js';
-import { compileSolidity } from '../backend/src/services/ideCompiler.js';
-import { runSkill } from '../backend/src/services/botSkills.js';
-import { readFile } from 'node:fs/promises';
 
 test('bet payout uses integer nano units and includes stake', () => {
   assert.equal(calculatePotentialReturn(100_000_000n, 18_500n), 185_000_000n);
@@ -32,14 +29,3 @@ test('swap quote validator and mock slippage calculation preserve integer token 
   assert.throws(() => validateSwapQuote({}), /executable route/);
 });
 
-test('Solidity IDE compiles the escrow contract source', async () => {
-  const source = await readFile(new URL('../contracts/BettingEscrow.sol', import.meta.url), 'utf8');
-  const result = compileSolidity(source);
-  assert.equal(result.success, true, result.errors.join('\n'));
-  assert.ok(result.contract.bytecode.length > 0);
-});
-
-test('bot local summarize skill returns useful text without external services', async () => {
-  const result = await runSkill('summarize', { text: 'This is a sufficiently long sentence that contains useful information for the summary. A second useful sentence gives another detail.' });
-  assert.match(result.text, /useful information/);
-});
